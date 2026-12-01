@@ -1,0 +1,39 @@
+services:
+  db:
+    image: mcr.microsoft.com/mssql/server:2019-latest
+    environment:
+      ACCEPT_EULA: "Y"
+      MSSQL_SA_PASSWORD: "Your_password123"
+    volumes:
+      - sqldata:/var/opt/mssql
+    healthcheck:
+      test: ["CMD-SHELL", "/opt/mssql-tools/bin/sqlcmd -S localhost -U sa -P Your_password123 -Q 'SELECT 1' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 15
+      start_period: 20s
+
+  backend:
+    build: ./webapi
+    environment:
+      ConnectionStrings__Default: "Server=db,1433;Database=crud_db;User Id=sa;Password=Your_password123;TrustServerCertificate=True;"
+      CORS_ORIGIN: "http://localhost:4200"
+    ports:
+      - "5000:80"
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: on-failure
+
+  frontend:
+    build:
+      context: ./angular
+      args:
+        API_HOST: http://localhost:5000
+    ports:
+      - "4200:80"
+    depends_on:
+      - backend
+
+volumes:
+  sqldata:

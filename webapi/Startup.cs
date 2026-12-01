@@ -32,12 +32,12 @@ namespace webapi
             services.AddControllers();
 
             // Register DB Context
-            services.AddDbContext<AppDbContext>(options => options.UseSqlServer(@"Server=tcp:testserver0002.database.windows.net,1433;Initial Catalog=testdb;Persist Security Info=False;User ID=ssa;Password=JejeM0nster;MultipleActiveResultSets=False;Encrypt=True;TrustServerCertificate=False;Connection Timeout=30;"));
+            services.AddDbContext<AppDbContext>(options => options.UseSqlServer(Configuration.GetConnectionString("Default")));
 
             // register cors Policy
             services.AddCors(options => options.AddPolicy("CorsPolicy", policy =>
             {
-                policy.AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithOrigins("http://localhost:4200");
+                policy.AllowAnyHeader().AllowAnyMethod().AllowCredentials().WithOrigins(Configuration["CORS_ORIGIN"] ?? "http://localhost:4200");
             }));
 
             // services
@@ -52,6 +52,19 @@ namespace webapi
             if (env.IsDevelopment())
             {
                 app.UseDeveloperExceptionPage();
+            }
+            using (var scope = app.ApplicationServices.CreateScope())
+            {
+                var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+                for (var i = 0; i < 15; i++)
+                {
+                    try { db.Database.Migrate(); break; }
+                    catch (Exception)
+                    {
+                        if (i == 14) throw;
+                        System.Threading.Thread.Sleep(4000);
+                    }
+                }
             }
 
             //app.UseHttpsRedirection();
